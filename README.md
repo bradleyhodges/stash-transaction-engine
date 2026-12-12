@@ -39,8 +39,9 @@ It commits the finished JPEGs to the pull request when it can update the source
 branch. For a read-only branch, valid source artwork can pass review and
 Stashguard applies the same normalization to the target branch after merge.
 Undersized or poor-quality artwork and missing or invalid catalogue data still
-require changes before merge. If a target branch ruleset restricts direct
-commits, it must permit Stashguard's post-merge commit.
+require changes before merge. If the target requires changes through a pull
+request, Stashguard submits the prepared JPEGs in a follow-up and GitHub applies
+the usual merge requirements.
 
 ## Voting on other people's rule suggestions
 
