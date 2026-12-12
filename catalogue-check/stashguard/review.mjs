@@ -28,8 +28,7 @@ const assertCurrent = async (api, pr) => {
 
     if (
         live.state !== "open" || live.head.sha !== pr.head.sha ||
-        live.base.sha !== pr.base.sha || live.base.ref !== pr.base.ref ||
-        live.draft !== pr.draft
+        live.base.ref !== pr.base.ref || live.draft !== pr.draft
     ) throw new Error("The pull request changed while Stashguard was reporting.");
 
     return live;

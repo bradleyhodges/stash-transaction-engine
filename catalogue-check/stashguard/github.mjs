@@ -70,6 +70,13 @@ export const github = ({ token, repository, apiUrl, graphqlUrl }) => {
     return { request, pages, graphql };
 };
 
+/** Reads the target branch's current commit, independent of the PR's cached base SHA. */
+export const readBranchTip = async (api, branch) => {
+    const name = branch.split("/").map(encodeURIComponent).join("/");
+    const { object } = await api.request("GET", `/git/ref/heads/${name}`);
+    return object.sha;
+};
+
 /** Creates the client from the isolated job's environment. */
 export const workflowClient = (token) => github({
     token,

@@ -24,7 +24,8 @@ await git("git", [
 
 const head = (await git("git", ["rev-parse", "refs/stashguard/head"])).stdout.trim();
 const base = (await git("git", ["rev-parse", "refs/stashguard/base"])).stdout.trim();
-if (pr.head.sha !== head || pr.base.sha !== base) throw new Error("The PR moved during inspection. Rerun Stashguard to assess its latest revision.");
+// The PR's base SHA can lag behind the branch. Publishing will recheck the fetched tip.
+if (pr.head.sha !== head) throw new Error("The PR moved during inspection. Rerun Stashguard to assess its latest revision.");
 
 const plan = await planCatalogue({ base, head, cwd: process.cwd() });
 const out = process.env.STASHGUARD_PLAN_DIR;

@@ -2,7 +2,7 @@ import { readFile, stat } from "node:fs/promises";
 import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { isFullObjectId } from "./git-object.mjs";
-import { workflowClient } from "./github.mjs";
+import { readBranchTip, workflowClient } from "./github.mjs";
 import { reportPullRequest } from "./review.mjs";
 
 const commitQuery = `mutation NormalizeIcons($input: CreateCommitOnBranchInput!) {
@@ -114,8 +114,13 @@ export const publishAssessment = async ({ api, assessment, maintainers, artworkU
     const { number, base, baseRef, head, plan } = assessment;
     if (number !== eventNumber) throw new Error("Assessment is for a different pull request");
     const path = `/pulls/${number}`;
+    /** Confirm the assessed head and the current target branch before publishing. */
+    const isCurrent = async (pull, expectedHead) => pull.state === "open" && pull.head.repo
+        && pull.head.sha === expectedHead && pull.base.ref === baseRef
+        && await readBranchTip(api, pull.base.ref) === base;
+
     let pr = await readPullRequest(api, path, { previous: head });
-    if (pr.state !== "open" || pr.head.sha !== head || (pr.base.sha !== base || pr.base.ref !== baseRef) || !pr.head.repo) return;
+    if (!await isCurrent(pr, head)) return;
 
     let commitUrl;
     let downloadUrl;
@@ -129,9 +134,9 @@ export const publishAssessment = async ({ api, assessment, maintainers, artworkU
                 const commit = await commitIcons(api, pr, plan.updates);
                 pr = await readPullRequest(api, path, { previous: head, expected: commit.oid });
 
-                if (pr.state !== "open" || (pr.base.sha !== base || pr.base.ref !== baseRef)) return;
+                if (pr.state !== "open") return;
                 if (pr.head.sha === head) throw new Error("GitHub has not yet reflected the icon commit. Rerun Stashguard.");
-                if (pr.head.sha !== commit.oid) return;
+                if (!await isCurrent(pr, commit.oid)) return;
 
                 commitUrl = commit.url;
                 const renamed = new Map(plan.updates.map(({ path, target }) => [path, target]));
@@ -141,7 +146,7 @@ export const publishAssessment = async ({ api, assessment, maintainers, artworkU
 
                 // A newer push wins. For a branch GitHub will not let the App edit, offer the prepared files.
                 pr = await api.request("GET", path);
-                if (pr.state !== "open" || pr.head.sha !== head || (pr.base.sha !== base || pr.base.ref !== baseRef)) return;
+                if (!await isCurrent(pr, head)) return;
             }
         }
 
@@ -171,8 +176,7 @@ export const publishAssessment = async ({ api, assessment, maintainers, artworkU
     // Never publish a passing result after a newer contributor revision has taken over.
     if (plan.issues.length === 0) {
         const latest = await api.request("GET", path);
-        if (latest.state === "open" && latest.head.sha === pr.head.sha && latest.base.sha === base && latest.base.ref === baseRef)
-            await recordCheck(api, latest, plan, runUrl);
+        if (await isCurrent(latest, pr.head.sha)) await recordCheck(api, latest, plan, runUrl);
     }
 };
 

@@ -9,7 +9,7 @@ const update = {
 };
 
 /** Mimic the head transition and keep a log of writes so ordering can be checked. */
-const simulate = ({ fork = false, moved = false, idLength = 40 } = {}) => {
+const simulate = ({ fork = false, moved = false, baseAdvanced = false, idLength = 40 } = {}) => {
     const base = "a".repeat(idLength);
     const head = "b".repeat(idLength);
     const normalized = "c".repeat(idLength);
@@ -18,12 +18,14 @@ const simulate = ({ fork = false, moved = false, idLength = 40 } = {}) => {
         number: 42, node_id: "PR_test", state: "open", draft: false, mergeable: true,
         maintainer_can_modify: true, user: { login: "contributor" }, requested_reviewers: [],
         head: { sha: moved ? "d".repeat(idLength) : head, ref: "contribution", repo: fork ? { id: 2, full_name: "contributor/catalogue" } : repo },
-        base: { sha: base, ref: "main", repo },
+        base: { sha: "e".repeat(idLength), ref: "main", repo },
     };
     const calls = [];
     const api = {
         request: async (method, route, body) => {
             if (method === "GET" && route === "/pulls/42") return structuredClone(pr);
+            if (method === "GET" && route === "/git/ref/heads/main")
+                return { object: { sha: baseAdvanced ? "f".repeat(idLength) : base } };
             if (method === "GET" && route.includes("/check-runs?")) return { check_runs: [] };
             calls.push({ method, route, body });
             return { id: 1 };
@@ -74,6 +76,12 @@ test("offers the prepared JPEG and blocks review handoff when GitHub denies a fo
     assert.equal(calls.some(({ route }) => route.endsWith("/requested_reviewers")), false);
     assert.equal(calls.find(({ route }) => route.endsWith("/reviews")).body.event, "REQUEST_CHANGES");
     assert.match(calls.find(({ route }) => route === "/issues/42/comments").body.body, /Download the optimized JPEGs/);
+});
+
+test("skips publication when the target branch advances beyond the assessed base", async () => {
+    const { calls, options } = simulate({ baseAdvanced: true });
+    await publishAssessment(options);
+    assert.deepEqual(calls, []);
 });
 
 test("skips newer heads and refuses out-of-scope artifact paths", async () => {
