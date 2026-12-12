@@ -20,12 +20,19 @@ via the [**Report a merchant** feature in Stash](https://docs.usestash.net/featu
    Add a `rights/<rule-id>.json` using the [rights schema](rights.schema.json) with 
    the original `source` URL and the `owner` of the artwork's rights.
 
-5. Verify that your new rule meets the engine's requirements by running the
-   catalogue checker. In the `catalogue-check/` folder, run:
+5. With [Node.js](https://nodejs.org/) 24 and npm installed, run this command
+   from the **repository root** on Windows, macOS, or Linux to verify that your new 
+   rule meets the engine's requirements:
 
-    ```bash
+   ```sh
    npm --prefix catalogue-check run check
    ```
+
+   The checker installs its dependencies automatically when needed. It checks staged,
+   unstaged and new files in `rules/`, `icons/` and `rights/` without changing
+   your files. Fix any reported issues and rerun the same command.
+
+6. Open a pull request with your changes.
 
 ## Voting on other people's rule suggestions
 

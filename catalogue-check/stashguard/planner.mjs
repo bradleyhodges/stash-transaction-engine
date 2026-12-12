@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { maxRightsBytes, maxRuleBytes, parseRights, parseRule, predicateSignature } from "./documents.mjs";
-import { IconInputError, maxIconBytes, prepareIcon } from "./image.mjs";
 
 const exec = promisify(execFile);
 const commitId = /^[a-f0-9]{40}$/;
@@ -58,8 +58,11 @@ const readBlob = async (cwd, entry, path, limit) => {
     return { bytes: await git(cwd, ["cat-file", "blob", entry.object], limit + 1) };
 };
 
+/** Keep raw matching conditions out of the local signature cache. */
+const digestPredicate = (rule) => createHash("sha256").update(predicateSignature(rule)).digest("hex");
+
 /** Compare changed predicates with valid rules in the final catalogue. */
-const findDuplicatePredicates = async (cwd, entries, touched, changedPredicates) => {
+const findDuplicatePredicates = async ({ entries, touched, read, signatures }, changedPredicates) => {
     if (changedPredicates.size === 0) return [];
 
     // Keep an unchanged reference for each changed signature so issues point to contributor files.
@@ -67,13 +70,18 @@ const findDuplicatePredicates = async (cwd, entries, touched, changedPredicates)
     for (const [path, entry] of entries) {
         if (touched.has(path) || !idFor(path, ruleFile)) continue;
 
-        const { bytes } = await readBlob(cwd, entry, path, maxRuleBytes);
-        if (!bytes) continue;
+        // Local runs can reuse a digest for the same unchanged Git blob.
+        let signature = signatures?.get(entry.object);
+        if (!signature) {
+            const { bytes } = await read(path, maxRuleBytes);
+            if (!bytes) continue;
 
-        const { value } = parseRule(bytes);
-        if (!value) continue;
+            const { value } = parseRule(bytes);
+            if (!value) continue;
 
-        const signature = predicateSignature(value);
+            signature = digestPredicate(value);
+            if (entry.object) signatures?.set(entry.object, signature);
+        }
         if (!changedPredicates.has(signature) || existingPredicates.has(signature)) continue;
 
         existingPredicates.set(signature, path);
@@ -100,6 +108,16 @@ const findDuplicatePredicates = async (cwd, entries, touched, changedPredicates)
 /** Validate catalogue data from the current PR and plan atomic icon replacements. */
 export const planCatalogue = async ({ base, head, cwd }) => {
     const { entries, touched } = await getChanges(cwd, base, head);
+    return validateEntries({
+        entries, touched,
+        read: (path, limit) => readBlob(cwd, entries.get(path), path, limit),
+        includeContent: true,
+    });
+};
+
+/** Apply the same submission checks to Git blobs and local files without writing artwork. */
+export const validateEntries = async (source) => {
+    const { entries, touched, read, includeContent } = source;
     const issues = [];
     const updates = [];
     const counts = { icons: 0, rules: 0, rights: 0 };
@@ -121,7 +139,7 @@ export const planCatalogue = async ({ base, head, cwd }) => {
 
         auditedRights.add(path);
         counts.rights += 1;
-        const rights = await readBlob(cwd, entries.get(path), path, maxRightsBytes);
+        const rights = await read(path, maxRightsBytes);
         if (rights.message) {
             issues.push({ path, message: rights.message });
             return;
@@ -131,7 +149,7 @@ export const planCatalogue = async ({ base, head, cwd }) => {
     };
 
     /** Check the links before evaluating or modifying the uploaded image. */
-    const inspectIcon = async (path, entry) => {
+    const inspectIcon = async (path) => {
         const id = idFor(path, iconFile);
         if (!id) {
             issues.push({
@@ -164,15 +182,22 @@ export const planCatalogue = async ({ base, head, cwd }) => {
             return;
         }
 
-        const source = await readBlob(cwd, entry, path, maxIconBytes);
-        if (source.message) {
-            issues.push({ path, message: source.message });
+        if (source.auditIcon) {
+            const message = await source.auditIcon(path, read);
+            if (message) issues.push({ path, message });
+            return;
+        }
+
+        const { IconInputError, maxIconBytes, prepareIcon } = await import("./image.mjs");
+        const image = await read(path, maxIconBytes);
+        if (image.message) {
+            issues.push({ path, message: image.message });
             return;
         }
 
         let prepared;
         try {
-            prepared = await prepareIcon(source.bytes);
+            prepared = await prepareIcon(image.bytes);
         } catch (error) {
             if (!(error instanceof IconInputError)) throw error;
 
@@ -182,14 +207,14 @@ export const planCatalogue = async ({ base, head, cwd }) => {
 
         if (!prepared.output && path === target) return;
 
-        const output = prepared.output ?? source.bytes;
+        const output = prepared.output ?? image.bytes;
         updates.push({
             path,
             target,
-            content: output.toString("base64"),
+            ...(includeContent ? { content: output.toString("base64") } : {}),
             width: prepared.width,
             height: prepared.height,
-            beforeBytes: source.bytes.length,
+            beforeBytes: image.bytes.length,
             afterBytes: output.length,
         });
     };
@@ -211,7 +236,7 @@ export const planCatalogue = async ({ base, head, cwd }) => {
 
         const area = path.split("/")[0];
         if (area === "icons") {
-            await inspectIcon(path, entry);
+            await inspectIcon(path);
             continue;
         }
 
@@ -232,7 +257,7 @@ export const planCatalogue = async ({ base, head, cwd }) => {
         }
 
         counts.rules += 1;
-        const rule = await readBlob(cwd, entry, path, maxRuleBytes);
+        const rule = await read(path, maxRuleBytes);
         if (rule.message) {
             issues.push({ path, message: rule.message });
             continue;
@@ -242,12 +267,12 @@ export const planCatalogue = async ({ base, head, cwd }) => {
         issues.push(...schemaIssues.map((issue) => ({ path, ...issue })));
         if (!value) continue;
 
-        const signature = predicateSignature(value);
+        const signature = digestPredicate(value);
         if (!changedPredicates.has(signature)) changedPredicates.set(signature, []);
         changedPredicates.get(signature).push(path);
     }
 
-    issues.push(...await findDuplicatePredicates(cwd, entries, touched, changedPredicates));
+    issues.push(...await findDuplicatePredicates(source, changedPredicates));
 
     return { issues, updates, counts };
 };
