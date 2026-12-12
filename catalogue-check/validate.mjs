@@ -1,70 +1,65 @@
-import { lstat, readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { resolve } from "node:path";
-import sharp from "sharp";
-import { maxRightsBytes, maxRuleBytes, parseRights, parseRule, predicateSignature } from "./stashguard/documents.mjs";
+import { parseArgs } from "node:util";
+import { localChanges } from "./local.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+const count = (n, unit) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+const usage = "npm run check [-- --base <ref> | --all | --release]";
 
-/** Reads a bounded regular file, rejecting symlinks and oversized input. */
-const readBounded = async (path, limit) => {
-    const info = await lstat(path);
-    if (!info.isFile() || info.size > limit) throw new Error(`Invalid file: ${path}`);
+/** Keep contributor-controlled file names and diagnostics on a single terminal line. */
+const clean = (text) => text.replace(/[\x00-\x1f\x7f-\x9f]/gu, " ");
 
-    return readFile(path);
-};
-
-/** Lists optional artwork while preserving real filesystem errors. */
-const artworkNames = async () => {
-    try {
-        return await readdir(resolve(root, "icons"));
-    } catch (error) {
-        if (error.code !== "ENOENT") throw error;
-
-        return [];
+/** Discover changes before loading npm packages, schemas or the image decoder. */
+const main = async () => {
+    const { values } = parseArgs({ options: {
+        base: { type: "string" },
+        all: { type: "boolean" },
+        release: { type: "boolean" },
+        help: { type: "boolean", short: "h" },
+    } });
+    if (values.help) {
+        console.log(usage);
+        return;
     }
+    if (values.base === "" || Object.keys(values).length > 1) throw new Error(usage);
+
+    const changes = await localChanges(root, { base: values.base, all: values.all || values.release });
+    if (values.release && ![...changes.entries.keys()].some((path) => path.startsWith("rules/")))
+        throw new Error("No rules found for release.");
+    if (!changes.touched.size) {
+        if (values.all || values.release) throw new Error("No catalogue files found.");
+        console.log("No catalogue changes to check.");
+        return;
+    }
+
+    if (!process.features.typescript)
+        throw new Error("Use Node.js 24 with built-in TypeScript support enabled.");
+
+    const { ensureDependencies, check } = await import("./check.mjs");
+    const hasImages = [...changes.touched].some((path) => path.startsWith("icons/") && changes.entries.has(path));
+    await ensureDependencies(hasImages);
+    if (values.release && hasImages) changes.auditIcon = (await import("./audit.mjs")).auditIcon;
+
+    const { issues, counts, updates } = await check(changes);
+    const { rules, icons, rights } = counts;
+    const deleted = [...changes.touched].filter((path) => !changes.entries.has(path)).length;
+    const summary = [count(rules, "rule"), count(icons, "icon"), count(rights, "rights record")];
+    if (deleted) summary.push(count(deleted, "deletion"));
+    console.log(`Checked ${summary.join(", ")}.`);
+    for (const { path, line, message } of issues)
+        console.error(clean(`${path}${line ? `:${line}` : ""} — ${message}`));
+
+    if (issues.length) {
+        console.error(`Found ${count(issues.length, "issue")}. Fix the files above and run the check again.`);
+        process.exitCode = 1;
+        return;
+    }
+    if (updates.length)
+        console.log(`Stashguard would convert ${count(updates.length, "icon")} to 128×128 JPEG if submitted. Local files are unchanged.`);
+    console.log("Catalogue checks passed.");
 };
 
-const ids = new Set();
-const predicates = new Map();
-const names = (await readdir(resolve(root, "rules"))).sort();
-if (names.length > 10_000) throw new Error("Too many catalogue rules");
-
-// Parse authoring data using the same validator and RE2 syntax as Stash
-for (const name of names) {
-    if (name.length > 105 || !/^[a-z0-9]+(?:-[a-z0-9]+)*\.yaml$/.test(name))
-        throw new Error(`Invalid rule filename: ${name}`);
-
-    const bytes = await readBounded(resolve(root, "rules", name), maxRuleBytes);
-    const { value: rule, issues } = parseRule(bytes);
-    if (issues.length > 0) throw new Error(`${name} — ${issues[0].message}`);
-
-    const signature = predicateSignature(rule);
-    const other = predicates.get(signature);
-    if (other) throw new Error(`Duplicate matching predicate: ${other} and ${name}`);
-
-    predicates.set(signature, name);
-    ids.add(name.slice(0, -5));
-}
-
-// Decode artwork and require documented provenance before review
-for (const name of await artworkNames()) {
-    if (!name.endsWith(".jpg") || !ids.has(name.slice(0, -4))) throw new Error(`Unlinked artwork: ${name}`);
-
-    const bytes = await readBounded(resolve(root, "icons", name), 131_072);
-    const decoder = sharp(bytes, {limitInputPixels: 128 * 128, failOn: "warning"});
-    const info = await decoder.metadata().catch((error) => {
-        throw new Error(`Unable to inspect ${name} as a 128×128 JPEG`, { cause: error });
-    });
-    if (info.format !== "jpeg" || info.width !== 128 || info.height !== 128 ||
-        info.exif || info.iptc || info.icc || info.xmp || info.comments?.length || (info.pages ?? 1) !== 1)
-        throw new Error(`Use a metadata-free 128×128 JPEG for ${name}`);
-
-    await decoder.raw().toBuffer();
-    const rightsName = `${name.slice(0, -4)}.json`;
-    const rightsBytes = await readBounded(resolve(root, "rights", rightsName), maxRightsBytes);
-    const { issues } = parseRights(rightsBytes);
-    if (issues.length > 0) throw new Error(`${rightsName} — ${issues[0].message}`);
-}
-
-console.log(`Validated ${ids.size} merchant rules.`);
+main().catch((error) => {
+    console.error(`Catalogue check failed. ${clean(error.message)}`);
+    process.exitCode = 1;
+});

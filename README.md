@@ -5,15 +5,53 @@ via the [**Report a merchant** feature in Stash](https://docs.usestash.net/featu
 
 ## Submit a rule
 
-1. Check `rules/` for an existing rule covering the brand or branch.
-2. Add or edit a hyphenated lower-case YAML file using the
-   [rule schema](rule.schema.json). The filename is the rule ID.
-3. Describe what should match and give nearby counterexamples using synthetic
-   transactions. Keep bank descriptions, amounts and account details private.
-4. To include artwork, add an icon under `icons/` with the same rule ID. Use a
-   sharp, still JPEG, PNG, WebP, or AVIF that measures at least 128 pixels on
-   each side. Add `rights/<rule-id>.json` with the original `source` URL and the
-   `owner` of the artwork's rights.
+1. Check [`rules/`](rules/) for a rule that already covers the brand or branch.
+
+2. Add or edit a lower-case YAML file using the [rule schema](rule.schema.json).
+   Separate words with hyphens, as in `rules/example-shop.yaml`.
+   **The filename without `.yaml` is the rule ID and must be unique.**
+
+3. Specify the conditions that should match. In your pull request, include
+   synthetic examples that should match and similar examples that should not.
+   Keep real bank descriptions, amounts and account details private.
+
+4. To include a logo, add one still JPEG, PNG, WebP or AVIF under `icons/`
+   using the same rule ID, for example `icons/example-shop.png`. Use a sharp
+   original at least 128 pixels on each side. Add `rights/<rule-id>.json`
+   using the [rights schema](rights.schema.json), with the original `source`
+   URL and the `owner` of the artwork's rights.
+
+5. With [Node.js](https://nodejs.org/) 24 and npm installed, run this command
+   from the **repository root** on Windows, macOS or Linux.
+
+   ```sh
+   npm --prefix catalogue-check run check
+   ```
+
+   If you are already in `catalogue-check/`, run `npm run check`. The checker
+   installs its dependencies automatically when needed. It checks staged,
+   unstaged and new files in `rules/`, `icons/` and `rights/` without changing
+   your files. Fix any reported issues and rerun the same command.
+
+6. Open a pull request with your changes.
+
+<details>
+<summary>How does the checker find my changes?</summary>
+
+- To catch duplicate match conditions, the checker indexes existing rules
+  on first use and reuses their signatures on subsequent runs. A changed
+  icon also triggers a check of its rights record.
+- To include commits on your branch since it diverged from `origin/main`,
+  run `npm --prefix catalogue-check run check -- --base origin/main`.
+  This uses your local Git references and does not fetch from GitHub.
+- Without a Git checkout, the checker requests the public file list and hashes
+  for `main` from GitHub. It compares them locally without uploading your files.
+  Older downloads may include differences introduced upstream. If GitHub is
+  unavailable, the checker warns you and checks the whole catalogue.
+- To check all submissions without contacting GitHub, run
+  `npm --prefix catalogue-check run check -- --all`.
+
+</details>
 
 Stashguard checks the PR and updates one comment with the results. It crops
 accepted icons through the centre, fills transparent areas with white, and
@@ -45,8 +83,9 @@ a release can include it.
 The workflow validates the latest version of files touched by the PR, using
 trusted code and schemas. Run `npm ci --ignore-scripts` followed by
 `node --test stashguard/*.test.mjs` in `catalogue-check/` to test the tooling.
-`npm run check` audits the entire checkout, including historical icons that
-predate the current size and filename rules.
+For a release audit, run `npm run check -- --release` in the same directory.
+This also enforces the final metadata-free 128×128 JPEG format on every icon,
+including historical artwork that predates the current requirements.
 
 ## Stash Merchant Realtime Sync Engine (Merchant RTSE)
 
