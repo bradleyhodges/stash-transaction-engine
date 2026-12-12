@@ -307,7 +307,7 @@ const transformationSummary = (plan, commitUrl, previousHead, previous, headMark
 
 /** Update the bot's public verdict and bring GitHub reviews in sync with that verdict. */
 export const reportPullRequest = async ({
-    api, pr, plan, maintainers, previousHead, commitUrl, checkUrl, downloadUrl,
+    api, pr, plan, maintainers, previousHead, commitUrl, checkUrl, downloadUrl, deferred,
 }) => {
     const route = `/pulls/${pr.number}`;
     const commentsRoute = `/issues/${pr.number}/comments`;
@@ -353,8 +353,8 @@ export const reportPullRequest = async ({
         "### Stashguard catalogue review",
         `${verdict} ${checked}`,
         ...(blocked ? ["#### What to fix", findings.join("\n")] : []),
-        blocked && downloadUrl ?
-            `[Download the optimized JPEGs](${downloadUrl}) and commit the replacements to your branch.` : "",
+        deferred ? "Stashguard will normalize the eligible icons on the target branch after merge." : "",
+        deferred && downloadUrl ? `[Preview the prepared JPEGs](${downloadUrl}).` : "",
         transforms,
         handoff?.message,
         needsMaintainer ? "A maintainer may need to clear earlier Stashguard review feedback." : "",

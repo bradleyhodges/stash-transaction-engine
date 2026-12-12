@@ -80,6 +80,25 @@ export const readBranchTip = async (api, branch) => {
     return object.sha;
 };
 
+/** Atomically applies icon replacements only to the branch revision being reviewed. */
+export const commitIcons = async (api, { repository, branch, expectedHead }, updates) => {
+    const { createCommitOnBranch } = await api.graphql(`mutation NormalizeIcons($input: CreateCommitOnBranchInput!) {
+        createCommitOnBranch(input: $input) { commit { oid url } }
+    }`, {
+        input: {
+            branch: { repositoryNameWithOwner: repository, branchName: branch },
+            expectedHeadOid: expectedHead,
+            message: { headline: "chore(icons): normalize merchant artwork" },
+            fileChanges: {
+                additions: updates.map(({ target, content }) => ({ path: target, contents: content })),
+                deletions: updates.filter(({ path, target }) => path !== target).map(({ path }) => ({ path })),
+            },
+        },
+    });
+
+    return createCommitOnBranch.commit;
+};
+
 /** Creates the client from the isolated job's environment. */
 export const workflowClient = (token) => github({
     token,

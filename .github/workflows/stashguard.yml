@@ -2,24 +2,26 @@ name: Stashguard
 
 on:
   pull_request_target:
-    types: [opened, reopened, synchronize, edited, ready_for_review, converted_to_draft]
+    types: [opened, reopened, synchronize, edited, ready_for_review, converted_to_draft, closed]
   workflow_dispatch:
     inputs:
       pull_request:
-        description: Open pull request number to recheck
+        description: Open or merged pull request number to recheck
         required: true
         type: number
 
 permissions: {}
 
 concurrency:
-  group: stashguard-pr-${{ github.event.pull_request.number || inputs.pull_request }}
+  group: stashguard-${{ github.event.action == 'closed' && 'merge' || 'pr' }}-${{ github.event.pull_request.number || inputs.pull_request }}
   cancel-in-progress: false
 
 jobs:
   inspect:
     # Dispatches on non-default refs must never receive the App's credential.
-    if: github.event_name != 'workflow_dispatch' || github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    if: >-
+      (github.event_name != 'workflow_dispatch' || github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch')
+      && (github.event.action != 'closed' || github.event.pull_request.merged == true)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

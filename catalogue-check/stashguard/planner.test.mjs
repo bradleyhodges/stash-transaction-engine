@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import sharp from "sharp";
-import { planCatalogue } from "./planner.mjs";
+import { planCatalogue, planMergedCatalogue } from "./planner.mjs";
 
 const validRule = "match:\n  description:\n    eq: ACME\nidentity:\n  brand: Acme\n";
 const validRights = JSON.stringify({
@@ -164,4 +164,31 @@ test("reports duplicate predicates against valid existing and changed rules", as
     assert.match(issues[0].message, /rules\/b\.yaml/);
     assert.match(issues[1].message, /rules\/a\.yaml/);
     assert.match(issues[2].message, /rules\/existing\.yaml/);
+});
+
+test("prepares only accepted, unchanged and valid icon sources after merge", async (context) => {
+    const { cwd, git, put, commit } = await makeRepo(context, "sha256");
+    const source = await makeIcon();
+    await put("icons/unrelated.png", source);
+    commit("existing catalogue");
+
+    for (const id of ["acme", "replaced", "undersized", "missing-rights"]) {
+        await put(`icons/${id}.png`, source);
+        await put(`rules/${id}.yaml`, validRule);
+        if (id !== "missing-rights") await put(`rights/${id}.json`, validRights);
+    }
+    await put("icons/undersized.png", await sharp(source).resize(64, 64).png().toBuffer());
+    const mergedCommit = commit("squash contribution");
+    await put("icons/replaced.png", await sharp(source).resize(160, 160).png().toBuffer());
+    const head = commit("replace one source after merge");
+
+    const plan = await planMergedCatalogue({
+        cwd, head, mergedCommit,
+        paths: ["icons/acme.png", "icons/replaced.png", "icons/undersized.png", "icons/missing-rights.png"],
+    });
+    assert.deepEqual(plan.updates.map(({ path, target, objects }) => ({ path, target, objects })), [{
+        path: "icons/acme.png", target: "icons/acme.jpg",
+        objects: ["icons/acme.png", "rights/acme.json", "rules/acme.yaml"].map((path) => git("rev-parse", `${head}:${path}`)),
+    }]);
+    assert.deepEqual(plan.issues.map(({ path }) => path), ["icons/undersized.png", "icons/missing-rights.png"]);
 });
