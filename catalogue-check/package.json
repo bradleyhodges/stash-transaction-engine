@@ -1,0 +1,7 @@
+{
+    "name": "stash-catalogue-checks",
+    "private": true,
+    "type": "module",
+    "scripts": {"check": "node validate.mjs"},
+    "dependencies": {"re2js": "2.10.0", "sharp": "0.35.5", "yaml": "2.9.1", "zod": "4.6.7"}
+}
