@@ -88,15 +88,33 @@ test("reports an invalid GraphQL request as a bot error", async (context) => {
     assert.deepEqual(calls, []);
 });
 
-test("offers the prepared JPEG and blocks review handoff when GitHub denies a fork write", async () => {
+test("offers a preview and passes valid artwork when GitHub denies a fork write", async () => {
     const { calls, options, head } = simulate({ fork: true });
     await publishAssessment(options);
 
-    assert.equal(calls[1].body.head_sha, head);
-    assert.equal(calls[1].body.conclusion, "failure");
-    assert.equal(calls.some(({ route }) => route.endsWith("/requested_reviewers")), false);
+    const comment = calls.find(({ route }) => route === "/issues/42/comments").body.body;
+    assert.match(comment, /after merge/);
+    assert.match(comment, /Preview the prepared JPEGs/);
+    assert.ok(calls.some(({ route }) => route.endsWith("/requested_reviewers")));
+    assert.ok(!calls.some(({ route }) => route.endsWith("/reviews")));
+    const check = calls.find(({ route }) => route === "/check-runs");
+    assert.equal(check.body.head_sha, head);
+    assert.equal(check.body.conclusion, "success");
+});
+
+test("requests changes for bad artwork even when other updates must wait for merge", async () => {
+    const { calls, options } = simulate({ fork: true });
+    options.assessment.plan.issues.push({
+        path: "icons/undersized.jpg",
+        message: "Upload artwork at least 128 pixels on each side.",
+    });
+    await publishAssessment(options);
+
+    assert.equal(calls.find(({ route }) => route === "/check-runs").body.conclusion, "failure");
     assert.equal(calls.find(({ route }) => route.endsWith("/reviews")).body.event, "REQUEST_CHANGES");
-    assert.match(calls.find(({ route }) => route === "/issues/42/comments").body.body, /Download the optimized JPEGs/);
+    assert.ok(!calls.some(({ route }) => route.endsWith("/requested_reviewers")));
+    assert.match(calls.find(({ route }) => route === "/issues/42/comments").body.body, /Upload artwork at least 128 pixels/);
+    assert.equal(options.assessment.plan.issues.length, 1);
 });
 
 test("skips publication when the target branch advances beyond the assessed base", async () => {

@@ -16,6 +16,20 @@ const git = async (cwd, args, maxBuffer = 8 * 1024 * 1024) => {
     return stdout;
 };
 
+/** Index catalogue entries without checking out the commit. */
+const listEntries = async (cwd, commit) => {
+    const tree = await git(cwd, ["ls-tree", "-r", "-t", "-l", "-z", "--full-tree", commit, "--", ...areas]);
+    const entries = new Map();
+
+    for (const row of tree.toString("utf8").split("\0").filter(Boolean)) {
+        const tab = row.indexOf("\t");
+        const [mode, type, object, bytes] = row.slice(0, tab).trim().split(/\s+/);
+        entries.set(row.slice(tab + 1), { mode, type, object, bytes: Number(bytes) });
+    }
+
+    return entries;
+};
+
 /** Collect paths from every PR commit and index the entries at its current head. */
 const getChanges = async (cwd, base, head) => {
     if (!isFullObjectId(base) || !isFullObjectId(head))
@@ -23,20 +37,14 @@ const getChanges = async (cwd, base, head) => {
 
     // Merging upstream introduces its files relative to the first parent only.
     // Inspect contributions and resolutions unique to the merge instead.
-    const [changes, tree] = await Promise.all([
+    const [changes, entries] = await Promise.all([
         git(cwd, [
             "log", "--format=", "--name-only", "-z", "--full-history", "--diff-merges=combined",
             "--no-renames", "--no-ext-diff", "--no-textconv", `${base}..${head}`, "--", ...areas,
         ]),
-        git(cwd, ["ls-tree", "-r", "-t", "-l", "-z", "--full-tree", head, "--", ...areas]),
+        listEntries(cwd, head),
     ]);
 
-    const entries = new Map();
-    for (const row of tree.toString("utf8").split("\0").filter(Boolean)) {
-        const tab = row.indexOf("\t");
-        const [mode, type, object, bytes] = row.slice(0, tab).trim().split(/\s+/);
-        entries.set(row.slice(tab + 1), { mode, type, object, bytes: Number(bytes) });
-    }
     const touched = new Set(changes.toString("utf8").split("\0").filter(Boolean).sort());
 
     return { entries, touched };
@@ -115,6 +123,40 @@ export const planCatalogue = async ({ base, head, cwd }) => {
     });
 };
 
+/** Recheck the accepted icon blobs which are still present on the target branch. */
+export const planMergedCatalogue = async ({ cwd, head, mergedCommit, paths }) => {
+    if (!isFullObjectId(head) || !isFullObjectId(mergedCommit))
+        throw new Error("Merged catalogue validation requires full commit IDs");
+
+    // Refuse to process a PR whose accepted commit is no longer on the target branch.
+    await git(cwd, ["merge-base", "--is-ancestor", mergedCommit, head]);
+
+    const [entries, accepted] = await Promise.all([
+        listEntries(cwd, head),
+        head === mergedCommit ? undefined : listEntries(cwd, mergedCommit),
+    ]);
+    const touched = new Set(paths.filter((path) => {
+        if (!path.startsWith("icons/") || !entries.has(path)) return false;
+        return !accepted || entries.get(path).object === accepted.get(path)?.object;
+    }));
+
+    const plan = await validateEntries({
+        entries, touched,
+        read: (path, limit) => readBlob(cwd, entries.get(path), path, limit),
+        includeContent: true,
+        requireValidCompanions: true,
+    });
+
+    // Keep the inspected object IDs so a concurrent push cannot replace newer source data.
+    plan.updates = plan.updates.map((update) => {
+        const id = idFor(update.path, iconFile);
+        const related = [update.path, `rights/${id}.json`, `rules/${id}.yaml`];
+        return { ...update, objects: related.map((path) => entries.get(path).object) };
+    });
+
+    return plan;
+};
+
 /** Apply the same submission checks to Git blobs and local files without writing artwork. */
 export const validateEntries = async (source) => {
     const { entries, touched, read, includeContent } = source;
@@ -160,6 +202,7 @@ export const validateEntries = async (source) => {
         }
 
         counts.icons += 1;
+        const previousIssues = issues.length;
         const rule = `rules/${id}.yaml`;
         const rights = `rights/${id}.json`;
         if (!entries.has(rule))
@@ -171,6 +214,8 @@ export const validateEntries = async (source) => {
             await auditRights(rights);
         else
             issues.push({ path, message: `Add ${rights} with the icon's source and owner.` });
+
+        if (source.requireValidCompanions && issues.length > previousIssues) return;
 
         const target = `icons/${id}.jpg`;
         const duplicates = currentIcons.get(id).filter((candidate) => candidate !== path);

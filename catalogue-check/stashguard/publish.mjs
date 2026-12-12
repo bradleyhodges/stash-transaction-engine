@@ -2,12 +2,10 @@ import { readFile, stat } from "node:fs/promises";
 import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { isFullObjectId } from "./git-object.mjs";
-import { readBranchTip, workflowClient } from "./github.mjs";
+import { commitIcons, readBranchTip, workflowClient } from "./github.mjs";
+import { publishMergedAssessment } from "./merge.mjs";
 import { reportPullRequest } from "./review.mjs";
 
-const commitQuery = `mutation NormalizeIcons($input: CreateCommitOnBranchInput!) {
-    createCommitOnBranch(input: $input) { commit { oid url } }
-}`;
 const iconPath = /^icons\/([a-z0-9]+(?:-[a-z0-9]+)*)\.[a-z0-9]+$/i;
 
 /** Checks the analysis artifact before allowing any write to a contributor's branch. */
@@ -79,23 +77,6 @@ const recordCheck = async (api, pr, plan, detailsUrl) => {
     return api.request("POST", "/check-runs", { ...check, head_sha: pr.head.sha });
 };
 
-/** Commits every valid icon update together and protects against a concurrent push. */
-const commitIcons = async (api, pr, updates) => {
-    const { createCommitOnBranch } = await api.graphql(commitQuery, {
-        input: {
-            branch: { repositoryNameWithOwner: pr.head.repo.full_name, branchName: pr.head.ref },
-            expectedHeadOid: pr.head.sha,
-            message: { headline: "chore(icons): normalize merchant artwork" },
-            fileChanges: {
-                additions: updates.map(({ target, content }) => ({ path: target, contents: content })),
-                deletions: updates.filter(({ path, target }) => path !== target).map(({ path }) => ({ path })),
-            },
-        },
-    });
-
-    return createCommitOnBranch.commit;
-};
-
 /** Polls for GitHub to reflect a new commit and calculate its mergeability. */
 const readPullRequest = async (api, path, { previous, expected = previous }) => {
     for (let attempt = 0; attempt < 12; attempt += 1) {
@@ -123,7 +104,7 @@ export const publishAssessment = async ({ api, assessment, maintainers, artworkU
     if (!await isCurrent(pr, head)) return;
 
     let commitUrl;
-    let downloadUrl;
+    let deferred = false;
     if (plan.updates.length) {
         const sameRepo = pr.head.repo.id === pr.base.repo.id;
         const protectedSource = sameRepo && (pr.head.ref === pr.base.repo.default_branch || pr.head.ref.startsWith("releases/"));
@@ -131,7 +112,9 @@ export const publishAssessment = async ({ api, assessment, maintainers, artworkU
 
         if (canAttemptWrite) {
             try {
-                const commit = await commitIcons(api, pr, plan.updates);
+                const commit = await commitIcons(api, {
+                    repository: pr.head.repo.full_name, branch: pr.head.ref, expectedHead: head,
+                }, plan.updates);
                 pr = await readPullRequest(api, path, { previous: head, expected: commit.oid });
 
                 if (pr.state !== "open") return;
@@ -150,15 +133,7 @@ export const publishAssessment = async ({ api, assessment, maintainers, artworkU
             }
         }
 
-        if (!commitUrl) {
-            downloadUrl = artworkUrl;
-            for (const { path, target } of plan.updates) {
-                plan.issues.push({
-                    path,
-                    message: `Stashguard could not write to this branch. Replace this icon with the prepared 128×128 JPEG at ${target}${path !== target ? " and remove the original" : ""}.`,
-                });
-            }
-        }
+        deferred = !commitUrl;
     }
 
     if (pr.mergeable === false)
@@ -170,7 +145,8 @@ export const publishAssessment = async ({ api, assessment, maintainers, artworkU
     // A failed gate takes effect even if the review API is temporarily unavailable.
     if (plan.issues.length) await recordCheck(api, pr, plan, runUrl);
     await reportPullRequest({
-        api, pr, plan, maintainers, previousHead: head, commitUrl, downloadUrl, checkUrl: runUrl,
+        api, pr, plan, maintainers, previousHead: head, commitUrl, deferred,
+        downloadUrl: deferred ? artworkUrl : undefined, checkUrl: runUrl,
     });
 
     // Never publish a passing result after a newer contributor revision has taken over.
@@ -191,13 +167,21 @@ const main = async () => {
     const maintainers = (process.env.STASHGUARD_MAINTAINERS?.trim() || repository.split("/")[0])
         .split(/[\s,]+/).filter(Boolean);
 
+    const api = workflowClient(process.env.STASHGUARD_TOKEN);
+    const eventNumber = Number(event.pull_request?.number ?? event.inputs?.pull_request);
+    if (assessment.mergedCommit !== undefined) {
+        validatePlan(assessment);
+        if (assessment.number !== eventNumber) throw new Error("Assessment is for a different pull request");
+
+        await publishMergedAssessment({ api, assessment, repository });
+        return;
+    }
+
     await publishAssessment({
-        api: workflowClient(process.env.STASHGUARD_TOKEN),
-        assessment,
+        api, assessment, eventNumber,
         maintainers: [...new Set(maintainers)],
         artworkUrl: process.env.STASHGUARD_ARTWORK_URL,
         runUrl: `${process.env.GITHUB_SERVER_URL}/${repository}/actions/runs/${process.env.GITHUB_RUN_ID}`,
-        eventNumber: Number(event.pull_request?.number ?? event.inputs?.pull_request),
     });
 };
 

@@ -34,6 +34,14 @@ via the [**Report a merchant** feature in Stash](https://docs.usestash.net/featu
 
 6. Open a pull request with your changes.
 
+Stashguard validates artwork, rule schemas and the matching rights records.
+It commits the finished JPEGs to the pull request when it can update the source
+branch. For a read-only branch, valid source artwork can pass review and
+Stashguard applies the same normalization to the target branch after merge.
+Undersized or poor-quality artwork and missing or invalid catalogue data still
+require changes before merge. If a target branch ruleset restricts direct
+commits, it must permit Stashguard's post-merge commit.
+
 ## Voting on other people's rule suggestions
 
 You can help our maintainers prioritise reviews by voting on others' rule suggestions.
