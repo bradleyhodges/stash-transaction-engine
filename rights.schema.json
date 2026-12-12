@@ -22,6 +22,6 @@
             "$comment": "Records how the icon is permitted to be displayed (e.g., 'Nominative fair use - transaction identification', 'Brandfetch API terms', or 'Written permission granted')."
         }
     },
-    "required": ["source", "owner", "licensing"],
+    "required": ["source", "owner"],
     "additionalProperties": false
 }

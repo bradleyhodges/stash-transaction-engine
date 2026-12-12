@@ -1,0 +1,5 @@
+{
+    "$schema": "https://github.com/bradleyhodges/stash-transaction-engine/raw/refs/heads/main/rights.schema.json",
+    "source": "https://brandfetch.com/medshop.com",
+    "owner": "Multipoint Technologies Pty Ltd."
+}
