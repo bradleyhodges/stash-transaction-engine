@@ -83,7 +83,7 @@ const recordCheck = async (api, pr, plan, detailsUrl) => {
 const commitIcons = async (api, pr, updates) => {
     const { createCommitOnBranch } = await api.graphql(commitQuery, {
         input: {
-            branch: { repositoryNameWithOwner: pr.head.repo.full_name, refName: `refs/heads/${pr.head.ref}` },
+            branch: { repositoryNameWithOwner: pr.head.repo.full_name, branchName: pr.head.ref },
             expectedHeadOid: pr.head.sha,
             message: { headline: "chore(icons): normalize merchant artwork" },
             fileChanges: {

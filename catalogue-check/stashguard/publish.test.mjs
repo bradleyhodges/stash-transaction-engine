@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { github } from "./github.mjs";
 import { publishAssessment } from "./publish.mjs";
 
 const jpeg = Buffer.from([255, 216, 255, 217]);
@@ -60,11 +61,31 @@ test("commits image changes and records the check using full SHA-256 IDs", async
     await publishAssessment(options);
 
     assert.equal(calls[0].body.input.expectedHeadOid, head);
+    assert.deepEqual(calls[0].body.input.branch, {
+        repositoryNameWithOwner: "stash/catalogue", branchName: "contribution",
+    });
     assert.deepEqual(calls[0].body.input.fileChanges.deletions, [{ path: update.path }]);
     assert.deepEqual(calls.find(({ route }) => route.endsWith("/requested_reviewers")).body.reviewers, ["maintainer"]);
     const check = calls.find(({ route }) => route === "/check-runs");
     assert.equal(check.body.head_sha, normalized);
     assert.equal(check.body.conclusion, "success");
+});
+
+test("reports an invalid GraphQL request as a bot error", async (context) => {
+    const { calls, options } = simulate();
+    context.mock.method(globalThis, "fetch", async () => Response.json({
+        errors: [{
+            message: "Invalid branch input",
+            extensions: { problems: [{ path: ["branch"] }] },
+        }],
+    }));
+    options.api.graphql = github({
+        token: "test", repository: "stash/catalogue",
+        apiUrl: "https://api.github.test", graphqlUrl: "https://api.github.test/graphql",
+    }).graphql;
+
+    await assert.rejects(publishAssessment(options), { status: 400 });
+    assert.deepEqual(calls, []);
 });
 
 test("offers the prepared JPEG and blocks review handoff when GitHub denies a fork write", async () => {

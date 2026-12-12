@@ -60,8 +60,11 @@ export const github = ({ token, repository, apiUrl, graphqlUrl }) => {
         const { data, errors } = await send("POST", new URL(graphqlUrl), { query, variables });
 
         if (errors?.length) {
+            // Input validation failures indicate a bot request error rather than a denied branch write.
+            const invalid = errors.some(({ extensions }) => Array.isArray(extensions?.problems));
             const forbidden = errors.some(({ type }) => ["FORBIDDEN", "NOT_FOUND"].includes(type));
-            throw new GitHubError("POST", "/graphql", forbidden ? 403 : 422, errors.map(({ message }) => message).join("; "));
+            const status = invalid ? 400 : forbidden ? 403 : 422;
+            throw new GitHubError("POST", "/graphql", status, errors.map(({ message }) => message).join("; "));
         }
 
         return data;
