@@ -10,14 +10,43 @@ via the [**Report a merchant** feature in Stash](https://docs.usestash.net/featu
    [rule schema](rule.schema.json). The filename is the rule ID.
 3. Describe what should match and give nearby counterexamples using synthetic
    transactions. Keep bank descriptions, amounts and account details private.
-4. Include optional logos as 128×128 JPEGs under `icons/`, with metadata
-   removed. Add `rights/<rule-id>.json` with `source` and `owner` fields
-   documenting where the artwork came from and who the owner of the 
-   artwork's rights is.
+4. To include artwork, add an icon under `icons/` with the same rule ID. Use a
+   sharp, still JPEG, PNG, WebP, or AVIF that measures at least 128 pixels on
+   each side. Add `rights/<rule-id>.json` with the original `source` URL and the
+   `owner` of the artwork's rights.
 
-In `catalogue-check/`, run `npm install --ignore-scripts` and `npm run check`.
-Use 👍 and 👎 reactions on submissions to help staff prioritise reviews. Staff
-review the proposed rule and its accuracy before a release can include it.
+Stashguard checks the PR and updates one comment with the results. It crops
+accepted icons through the centre, fills transparent areas with white, and
+encodes them as metadata-free 128×128 `.jpg` files with Stash's MozJPEG settings.
+It commits the replacements when GitHub lets the App write to the branch.
+If GitHub denies the write, the comment links to the prepared JPEGs for you to
+commit. Stashguard checks again after you push fixes and requests a maintainer
+once an open, non-draft PR passes. Staff review the rule and its accuracy before
+a release can include it.
+
+## Stashguard setup
+
+- Install the App on this repository with write access to **Checks**,
+  **Contents**, and **Pull requests**. Configure the Actions variable
+  `STASHGUARD_CLIENT_ID` and the Actions secret `STASHGUARD_PRIVATE_KEY`.
+- Use `STASHGUARD_MAINTAINERS` for comma-separated GitHub logins with review
+  access. An empty setting uses the repository owner. Authors cannot review
+  their own PRs, so configure another maintainer for owner-authored PRs.
+- In **Settings → Actions → Policies**, allow `pull_request_target` and
+  `workflow_dispatch` for `.github/workflows/stashguard.yml`. This allows the
+  bot to check first-time fork contributions when they open.
+- After confirming the first live run, require **Stashguard / catalogue** from
+  the Stashguard App in the default branch ruleset and require a maintainer
+  approval. If review dismissal is restricted, permit Stashguard to dismiss
+  its superseded reviews. The bot never approves or merges PRs.
+- Maintainers can rerun a specific PR from **Actions → Stashguard → Run
+  workflow** on the default branch.
+
+The workflow validates the latest version of files touched by the PR, using
+trusted code and schemas. Run `npm ci --ignore-scripts` followed by
+`node --test stashguard/*.test.mjs` in `catalogue-check/` to test the tooling.
+`npm run check` audits the entire checkout, including historical icons that
+predate the current size and filename rules.
 
 ## Stash Merchant Realtime Sync Engine (Merchant RTSE)
 

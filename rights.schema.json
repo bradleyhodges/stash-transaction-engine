@@ -4,6 +4,11 @@
     "description": "Attribution, ownership, and licensing metadata accompanying a stored merchant icon asset.",
     "type": "object",
     "properties": {
+        "$schema": {
+            "type": "string",
+            "format": "uri",
+            "description": "Optional schema URL used by editors."
+        },
         "source": {
             "type": "string",
             "format": "uri",

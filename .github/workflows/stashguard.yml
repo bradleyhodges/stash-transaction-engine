@@ -1,0 +1,104 @@
+name: Stashguard
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, ready_for_review, converted_to_draft]
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Open pull request number to recheck
+        required: true
+        type: number
+
+permissions: {}
+
+concurrency:
+  group: stashguard-pr-${{ github.event.pull_request.number || inputs.pull_request }}
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    # Dispatches on non-default refs must never receive the App's credential.
+    if: github.event_name != 'workflow_dispatch' || github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      collected: ${{ steps.plan.outputs.collected }}
+      artwork-url: ${{ steps.artwork.outputs.artifact-url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: catalogue-check
+      - name: Validate catalogue changes and normalize eligible icons
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STASHGUARD_PLAN_DIR: ${{ runner.temp }}/stashguard-plan
+          STASHGUARD_ARTWORK_DIR: ${{ runner.temp }}/stashguard-artwork
+        run: node catalogue-check/stashguard/collect.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: steps.plan.outputs.collected == 'true'
+        with:
+          name: stashguard-plan
+          path: ${{ runner.temp }}/stashguard-plan/plan.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        id: artwork
+        if: steps.plan.outputs.artwork == 'true'
+        with:
+          name: normalized-icons
+          path: ${{ runner.temp }}/stashguard-artwork/*.jpg
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
+  publish:
+    needs: inspect
+    if: needs.inspect.outputs.collected == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      # Only download output from the other job in this trusted run. This job never decodes PR images.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: stashguard-plan
+          path: ${{ runner.temp }}/stashguard-plan
+      - name: Authenticate as Stashguard
+        id: stashguard
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          client-id: ${{ vars.STASHGUARD_CLIENT_ID }}
+          private-key: ${{ secrets.STASHGUARD_PRIVATE_KEY }}
+          permission-checks: write
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Commit icon updates and report the result
+        env:
+          STASHGUARD_TOKEN: ${{ steps.stashguard.outputs.token }}
+          STASHGUARD_PLAN: ${{ runner.temp }}/stashguard-plan/plan.json
+          STASHGUARD_ARTWORK_URL: ${{ needs.inspect.outputs.artwork-url }}
+          STASHGUARD_MAINTAINERS: ${{ vars.STASHGUARD_MAINTAINERS }}
+        run: node catalogue-check/stashguard/publish.mjs
