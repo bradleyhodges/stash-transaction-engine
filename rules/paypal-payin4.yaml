@@ -1,0 +1,14 @@
+match:
+    description:
+        regex:
+            pattern: '\bPAYPAL\s*\*\s*PYPL Payin4\b'
+            flags: i
+
+identity:
+    brand: "PayPal (Pay in 4)"
+    domain: "paypal.com.au"
+    description: "Pay in 4 is an interest-free instalment product that lets you split your purchase into 4 payments, with the first payment due at the time of purchase and 3 subsequent repayments made every 2 weeks thereafter."
+    entity: "PayPal"
+    help: "https://www.paypal.com/au/digital-wallet/ways-to-pay/buy-now-pay-later"
+    abn: null
+    location: "Australia"

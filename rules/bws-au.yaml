@@ -1,0 +1,11 @@
+match:
+    description:
+        regex:
+            pattern: "^\\s*BWS(?:\\s|$)"
+            flags: i
+    amount:
+        currency:
+            eq: AUD
+identity:
+    brand: "BWS"
+    domain: "bws.com.au"

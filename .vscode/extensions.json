@@ -1,0 +1,17 @@
+{
+	"recommendations": [
+		"aaron-bond.better-comments",
+		"biomejs.biome",
+		"bradlc.vscode-tailwindcss",
+		"christian-kohler.npm-intellisense",
+		"christian-kohler.path-intellisense",
+		"formulahendry.auto-close-tag",
+		"formulahendry.auto-rename-tag",
+		"mguellsegarra.highlight-on-copy",
+		"mikestead.dotenv",
+		"ms-azuretools.vscode-containers",
+		"ms-azuretools.vscode-docker",
+		"steoates.autoimport",
+		"webpro.vscode-knip"
+	]
+}

@@ -1,0 +1,14 @@
+match:
+    description:
+        regex:
+            pattern: '\bPAYPAL\s*\*\s*MIATRIX MIATRI\b'
+            flags: i
+
+identity:
+    brand: "Miatrix"
+    domain: "miatrix.com"
+    description: "Miatrix is a Newznab-based Usenet indexer used to search and download NZB files (often integrated with automation tools like Sonarr)"
+    entity: "Miatrix"
+    help: "https://www.miatrix.com/contact-us"
+    abn: null
+    location: null

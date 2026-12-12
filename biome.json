@@ -1,0 +1,130 @@
+{
+    "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+    "vcs": {
+        "enabled": false,
+        "clientKind": "git",
+        "useIgnoreFile": true
+    },
+    "formatter": {
+        "enabled": true,
+        "includes": ["**", "!rule.schema.json"],
+        "indentStyle": "space",
+        "indentWidth": 4
+    },
+    "assist": {
+        "actions": {
+            "source": {
+                "organizeImports": "on"
+            }
+        }
+    },
+    "linter": {
+        "enabled": true,
+        "rules": {
+            "preset": "recommended",
+            "nursery": {
+                "useTailwindSortedClasses": "off"
+            },
+            "a11y": {
+                "useSemanticElements": {
+                    "level": "off"
+                },
+                "noLabelWithoutControl": {
+                    "level": "warn"
+                },
+                "useAriaPropsSupportedByRole": {
+                    "level": "warn"
+                },
+                "useAnchorContent": {
+                    "level": "warn"
+                },
+                "noSvgWithoutTitle": {
+                    "level": "warn"
+                }
+            },
+            "performance": {
+                "noDelete": {
+                    "level": "off"
+                }
+            },
+            "correctness": {
+                "useExhaustiveDependencies": {
+                    "level": "off",
+                    "options": {}
+                },
+                "useHookAtTopLevel": {
+                    "level": "warn"
+                },
+                "noUnreachable": {
+                    "level": "warn"
+                },
+                "noComponentHookFactories": {
+                    "level": "warn"
+                }
+            },
+            "suspicious": {
+                "noImplicitAnyLet": {
+                    "level": "warn"
+                },
+                "noArrayIndexKey": {
+                    "level": "warn"
+                },
+                "useIterableCallbackReturn": {
+                    "level": "warn"
+                }
+            },
+            "complexity": {
+                "noImportantStyles": {
+                    "level": "warn"
+                }
+            }
+        }
+    },
+    "css": {
+        "formatter": {
+            "enabled": true,
+            "indentStyle": "space",
+            "indentWidth": 4
+        },
+        "linter": {
+            "enabled": true
+        },
+        "parser": {
+            "cssModules": true,
+            "tailwindDirectives": true
+        }
+    },
+    "javascript": {
+        "formatter": {
+            "arrowParentheses": "always",
+            "bracketSameLine": false,
+            "bracketSpacing": true,
+            "jsxQuoteStyle": "double",
+            "quoteStyle": "double",
+            "quoteProperties": "asNeeded",
+            "semicolons": "always",
+            "trailingCommas": "all"
+        }
+    },
+    "files": {
+        "ignoreUnknown": true,
+        "includes": [
+            "**",
+            "!**/*.svg",
+            "!**/node_modules",
+            "!!**/dist",
+            "!!**/build",
+            "!!**/.pnpm",
+            "!**/.vscode",
+            "!!**/.git",
+            "!**/.image-optimizer-cache.json",
+            "!!**/*.md",
+            "!**/.agents",
+            "!**/.cursor",
+            "!**/.github",
+            "!**/.turbo",
+            "!**/generated",
+            "!**/icons"
+        ]
+    }
+}

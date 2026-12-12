@@ -1,0 +1,234 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+        "priority": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+        },
+        "match": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "object",
+                    "properties": {
+                        "eq": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                        },
+                        "contains": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 512
+                                },
+                                {
+                                    "minItems": 1,
+                                    "maxItems": 32,
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 512
+                                    }
+                                }
+                            ]
+                        },
+                        "not_contains": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 512
+                                },
+                                {
+                                    "minItems": 1,
+                                    "maxItems": 32,
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 512
+                                    }
+                                }
+                            ]
+                        },
+                        "regex": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "pattern": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 256
+                                        },
+                                        "flags": {
+                                            "type": "string",
+                                            "pattern": "^(?!.*(.).*\\1)[ims]*$"
+                                        }
+                                    },
+                                    "required": ["pattern"],
+                                    "additionalProperties": false
+                                }
+                            ]
+                        },
+                        "case_sensitive": {
+                            "type": "boolean"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "amount": {
+                    "type": "object",
+                    "properties": {
+                        "eq": {
+                            "type": ["string", "number"]
+                        },
+                        "gt": {
+                            "type": ["string", "number"]
+                        },
+                        "gte": {
+                            "type": ["string", "number"]
+                        },
+                        "lt": {
+                            "type": ["string", "number"]
+                        },
+                        "lte": {
+                            "type": ["string", "number"]
+                        },
+                        "currency": {
+                            "type": "object",
+                            "properties": {
+                                "eq": {
+                                    "type": "string",
+                                    "pattern": "^[A-Z]{3}$"
+                                },
+                                "in": {
+                                    "minItems": 1,
+                                    "maxItems": 64,
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string",
+                                        "pattern": "^[A-Z]{3}$"
+                                    }
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "debit": {
+                    "type": "boolean"
+                }
+            },
+            "additionalProperties": false
+        },
+        "identity": {
+            "type": "object",
+            "properties": {
+                "brand": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                },
+                "domain": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "maxLength": 253,
+                            "pattern": "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "entity": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "description": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2000
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "help": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "maxLength": 2048,
+                            "format": "uri"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "abn": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "pattern": "^[0-9]{11}$"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "location": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "phone": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "pattern": "^\\+[1-9][0-9]{6,14}$"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": ["brand"],
+            "additionalProperties": false
+        }
+    },
+    "required": ["priority", "match", "identity"],
+    "additionalProperties": false
+}

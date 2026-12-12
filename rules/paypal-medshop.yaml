@@ -1,0 +1,14 @@
+match:
+    description:
+        regex:
+            pattern: '\bPAYPAL\s*\*\s*MEDSHOP AUS\b'
+            flags: i
+
+identity:
+    brand: "Medshop"
+    domain: "medshop.com.au"
+    description: "Medshop is a digital medical supply and equipment provider."
+    entity: "Multipoint Technologies Pty Ltd."
+    help: "https://www.medshop.com.au/pages/contact-us"
+    abn: "77112642798"
+    location: "Australia"

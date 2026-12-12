@@ -1,0 +1,14 @@
+match:
+    description:
+        regex:
+            pattern: '\bPAYPAL\s*\*\s*ANTI ACNE ANTI\b'
+            flags: i
+
+identity:
+    brand: "Pore Favor"
+    domain: "porefavor.com.au"
+    description: "Pore Favor is a skincare brand that offers natural acne supplements and blemish care products designed to target breakouts from the inside out"
+    entity: "Pore Favor"
+    help: "https://porefavor.com.au/pages/contact"
+    abn: null
+    location: null

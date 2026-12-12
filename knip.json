@@ -1,0 +1,55 @@
+{
+    "$schema": "https://unpkg.com/knip@6/schema.json",
+    "includeEntryExports": true,
+    "ignoreIssues": {
+        "packages/**": [
+            "exports",
+            "nsExports",
+            "types",
+            "nsTypes",
+            "enumMembers",
+            "namespaceMembers",
+            "duplicates"
+        ],
+        "**/scripts/**/*.{js,cjs,mjs,ts,cts,mts}": ["exports", "nsExports"],
+        "**/*/tests/**/*.{js,cjs,mjs,ts,cts,mts}": [
+            "exports",
+            "nsExports",
+            "duplicates"
+        ],
+        "*.{js,json,npmrc,yaml,yml,md,Dockerfile,ts}": [
+            "exports",
+            "nsExports",
+            "types",
+            "nsTypes"
+        ]
+    },
+    "ignoreDependencies": [
+        "semver"
+    ],
+    "ignoreWorkspaces": [
+        ".agents",
+        ".husky",
+        ".vscode",
+        "generated",
+        "icons"
+    ],
+    "workspaces": {
+        ".": {
+            "entry": [
+                "{index,matcher,money,redbark,regex,schema}.ts",
+                "scripts/**/*.test.mjs",
+                "scripts/**/*.{js,cjs,mjs,ts,cts,mts}",
+                "scripts/*.{js,cjs,mjs,ts,cts,mts}"
+            ],
+            "project": [
+                "*.{js,cjs,mjs,ts,cts,mts}",
+                "scripts/**/*.{js,cjs,mjs,ts,cts,mts}"
+            ],
+            "ignore": [
+                "rules/*.yml"
+            ]
+        }
+    },
+    "ignoreBinaries": ["commit"]
+}

@@ -1,0 +1,11 @@
+match:
+    description:
+        regex:
+            pattern: "^\\s*(?:SQ\\s*\\*\\s*)?MCDONALD['']?S(?:\\s|$)"
+            flags: i
+    amount:
+        currency:
+            eq: AUD
+identity:
+    brand: "McDonald's"
+    domain: "mcdonalds.com.au"

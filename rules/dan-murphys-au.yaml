@@ -1,0 +1,12 @@
+match:
+    description:
+        regex:
+            pattern: "^\\s*DAN\\s*MURPHY['']?S(?:\\s|$)"
+            flags: i
+    amount:
+        currency:
+            eq: AUD
+identity:
+    brand: "Dan Murphy's"
+    domain: "danmurphys.com.au"
+    help: "https://www.danmurphys.com.au/help/help-centre"

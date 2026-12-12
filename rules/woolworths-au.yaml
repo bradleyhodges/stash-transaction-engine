@@ -1,0 +1,11 @@
+match:
+    description:
+        regex:
+            pattern: "^\\s*(?:PAYPAL\\s*\\*\\s*)?WOOLWORTHS(?:\\s|$|L\\b)"
+            flags: i
+    amount:
+        currency:
+            eq: AUD
+identity:
+    brand: "Woolworths"
+    domain: "woolworths.com.au"

@@ -1,0 +1,10 @@
+match:
+    description:
+        regex:
+            pattern: "^\\s*(?:SMP\\s*\\*\\s*)?CARINE\\s+BARBERS(?:\\s|$)"
+            flags: i
+    amount:
+        currency:
+            eq: AUD
+identity:
+    brand: "Carine Barbers"
