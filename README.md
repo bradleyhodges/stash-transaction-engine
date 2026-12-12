@@ -1,8 +1,7 @@
 # Stash transaction catalogue
 
-Contribute merchant matching rules through pull requests. Stash free instances
-sync the signed monthly release under `releases/latest`. Pro instances receive
-the latest approved release through Stash Pro.
+Contribute merchant matching rules through pull requests to this repository, or 
+via the [**Report a merchant** feature in Stash](https://docs.usestash.net/features/transactions#correct-a-merchant-match).
 
 ## Submit a rule
 
@@ -19,3 +18,23 @@ the latest approved release through Stash Pro.
 In `catalogue-check/`, run `npm install --ignore-scripts` and `npm run check`.
 Use 👍 and 👎 reactions on submissions to help staff prioritise reviews. Staff
 review the proposed rule and its accuracy before a release can include it.
+
+## Stash Merchant Realtime Sync Engine (Merchant RTSE)
+
+The [Stash project](https://github.com/bradleyhodges/stash) maintainers manage our 
+closed-source crowdsourced merchant suggestions engine, known as the *Stash Merchant Realtime Sync Engine* 
+(Merchant RTSE). This engine is a self-improving management backplane responsible for 
+assessing contribution quality, matching-rule compilation, and rule delivery to 
+Stash Pro-subscribed instances.
+
+Community-contributed merchant matching rules which are provided directly to the 
+Stash team via the UI are verified and added to our closed-source Merchant Realtime 
+Sync Engine (Merchant RTSE). 
+
+At the start of each month, all verified matching rules available in the Stash 
+Merchant RTSE are synced to this repository as a signed monthly release under the 
+[`releases/latest` branch](https://github.com/bradleyhodges/stash-transaction-engine/tree/releases/latest), 
+which all non-Pro Stash instances consume.
+
+Stash instances subscribed to [Stash Pro](https://usestash.net#pro) automatically receive the 
+latest matching rules from the Stash Merchant RTSE daily.
