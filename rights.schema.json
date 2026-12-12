@@ -1,0 +1,27 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Merchant Icon Rights Metadata",
+    "description": "Attribution, ownership, and licensing metadata accompanying a stored merchant icon asset.",
+    "type": "object",
+    "properties": {
+        "source": {
+            "type": "string",
+            "format": "uri",
+            "description": "Origin URL or retrieval endpoint where the merchant icon was obtained.",
+            "$comment": "Must be a valid URI (e.g., official brand press kit URL, website favicon path, or enrichment API endpoint) for auditability."
+        },
+        "owner": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Legal entity or trademark holder that owns the brand mark.",
+            "$comment": "Full legal name of the rights holder (e.g., 'Amazon.com, Inc.') used for attribution notices and takedown tracking."
+        },
+        "licensing": {
+            "type": "string",
+            "description": "Applicable usage basis, license terms, or trademark guideline reference.",
+            "$comment": "Records how the icon is permitted to be displayed (e.g., 'Nominative fair use - transaction identification', 'Brandfetch API terms', or 'Written permission granted')."
+        }
+    },
+    "required": ["source", "owner", "licensing"],
+    "additionalProperties": false
+}
