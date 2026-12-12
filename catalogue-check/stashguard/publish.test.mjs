@@ -2,9 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { publishAssessment } from "./publish.mjs";
 
-const base = "a".repeat(40);
-const head = "b".repeat(40);
-const normalized = "c".repeat(40);
 const jpeg = Buffer.from([255, 216, 255, 217]);
 const update = {
     path: "icons/example.png", target: "icons/example.jpg", content: jpeg.toString("base64"),
@@ -12,12 +9,15 @@ const update = {
 };
 
 /** Mimic the head transition and keep a log of writes so ordering can be checked. */
-const simulate = ({ fork = false, moved = false } = {}) => {
+const simulate = ({ fork = false, moved = false, idLength = 40 } = {}) => {
+    const base = "a".repeat(idLength);
+    const head = "b".repeat(idLength);
+    const normalized = "c".repeat(idLength);
     const repo = { id: 1, full_name: "stash/catalogue", default_branch: "main" };
     const pr = {
         number: 42, node_id: "PR_test", state: "open", draft: false, mergeable: true,
         maintainer_can_modify: true, user: { login: "contributor" }, requested_reviewers: [],
-        head: { sha: moved ? "d".repeat(40) : head, ref: "contribution", repo: fork ? { id: 2, full_name: "contributor/catalogue" } : repo },
+        head: { sha: moved ? "d".repeat(idLength) : head, ref: "contribution", repo: fork ? { id: 2, full_name: "contributor/catalogue" } : repo },
         base: { sha: base, ref: "main", repo },
     };
     const calls = [];
@@ -50,11 +50,11 @@ const simulate = ({ fork = false, moved = false } = {}) => {
         maintainers: ["maintainer"], artworkUrl: "https://github.com/stash/catalogue/actions/runs/123/artifacts/456",
         runUrl: "https://github.com/stash/catalogue/actions/runs/123",
     };
-    return { calls, options };
+    return { calls, options, head, normalized };
 };
 
-test("commits all image changes against the original head and passes the normalized head", async () => {
-    const { calls, options } = simulate();
+test("commits image changes and records the check using full SHA-256 IDs", async () => {
+    const { calls, options, head, normalized } = simulate({ idLength: 64 });
     await publishAssessment(options);
 
     assert.equal(calls[0].body.input.expectedHeadOid, head);
@@ -66,7 +66,7 @@ test("commits all image changes against the original head and passes the normali
 });
 
 test("offers the prepared JPEG and blocks review handoff when GitHub denies a fork write", async () => {
-    const { calls, options } = simulate({ fork: true });
+    const { calls, options, head } = simulate({ fork: true });
     await publishAssessment(options);
 
     assert.equal(calls[1].body.head_sha, head);

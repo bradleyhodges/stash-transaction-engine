@@ -15,12 +15,12 @@ const validRights = JSON.stringify({
 });
 
 /** Create isolated Git commits without depending on local contributor configuration. */
-const makeRepo = async (context) => {
+const makeRepo = async (context, objectFormat = "sha1") => {
     const repo = await mkdtempDisposable(join(tmpdir(), "stashguard-planner-"));
     context.after(() => repo.remove());
     const cwd = repo.path;
     const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
-    git("init", "--quiet");
+    git("init", "--quiet", `--object-format=${objectFormat}`);
     git("config", "user.name", "Stashguard Test");
     git("config", "user.email", "stashguard@example.test");
     git("config", "commit.gpgsign", "false");
@@ -46,8 +46,8 @@ const makeIcon = () => sharp({ create: {
     width: 240, height: 160, channels: 3, background: "#247739",
 } }).png().toBuffer();
 
-test("plans image updates from earlier commits and locates the latest schema errors", async (context) => {
-    const { cwd, put, commit } = await makeRepo(context);
+test("plans icon updates and schema findings in a SHA-256 repository", async (context) => {
+    const { cwd, put, commit } = await makeRepo(context, "sha256");
     await put("icons/legacy.jpeg", "Unrelated artwork outside this PR");
     const base = commit("baseline");
     await put("icons/acme.PNG", await makeIcon());

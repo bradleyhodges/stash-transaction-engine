@@ -1,6 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { isFullObjectId } from "./git-object.mjs";
 import { workflowClient } from "./github.mjs";
 import { reportPullRequest } from "./review.mjs";
 
@@ -8,11 +9,10 @@ const commitQuery = `mutation NormalizeIcons($input: CreateCommitOnBranchInput!)
     createCommitOnBranch(input: $input) { commit { oid url } }
 }`;
 const iconPath = /^icons\/([a-z0-9]+(?:-[a-z0-9]+)*)\.[a-z0-9]+$/i;
-const commitSha = /^[0-9a-f]{40}$/;
 
 /** Checks the analysis artifact before allowing any write to a contributor's branch. */
 export const validatePlan = ({ number, base, baseRef, head, plan }) => {
-    if (!Number.isSafeInteger(number) || number < 1 || !commitSha.test(base) || !commitSha.test(head)
+    if (!Number.isSafeInteger(number) || number < 1 || !isFullObjectId(base) || !isFullObjectId(head)
         || typeof baseRef !== "string" || !baseRef)
         throw new Error("Invalid PR identity in the analysis artifact");
     if (!Array.isArray(plan?.issues) || !Array.isArray(plan.updates) || !plan.counts)

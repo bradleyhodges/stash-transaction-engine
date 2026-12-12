@@ -2,9 +2,9 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { maxRightsBytes, maxRuleBytes, parseRights, parseRule, predicateSignature } from "./documents.mjs";
+import { isFullObjectId } from "./git-object.mjs";
 
 const exec = promisify(execFile);
-const commitId = /^[a-f0-9]{40}$/;
 const iconFile = /^icons\/([a-z0-9]+(?:-[a-z0-9]+)*)\.(jpg|jpeg|png|webp|avif)$/i;
 const ruleFile = /^rules\/([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/;
 const rightsFile = /^rights\/([a-z0-9]+(?:-[a-z0-9]+)*)\.json$/;
@@ -18,7 +18,7 @@ const git = async (cwd, args, maxBuffer = 8 * 1024 * 1024) => {
 
 /** Collect paths from every PR commit and index the entries at its current head. */
 const getChanges = async (cwd, base, head) => {
-    if (!commitId.test(base) || !commitId.test(head))
+    if (!isFullObjectId(base) || !isFullObjectId(head))
         throw new Error("Catalogue validation requires full commit IDs");
 
     // Merging upstream introduces its files relative to the first parent only.
