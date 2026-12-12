@@ -229,6 +229,6 @@
             "additionalProperties": false
         }
     },
-    "required": ["priority", "match", "identity"],
+    "required": ["match", "identity"],
     "additionalProperties": false
 }
